@@ -1,23 +1,52 @@
 const express = require('express');
-const fs = require('fs');
+const fs = require('fs/promises');
+const fsSync = require('fs');
 const path = require('path');
+
 const router = express.Router();
-const DATA_PATH = path.join(__dirname, '../../data/items.json');
+const DATA_PATH = path.join(__dirname, '../../../data/items.json');
 
-// GET /api/stats
-router.get('/', (req, res, next) => {
-  fs.readFile(DATA_PATH, (err, raw) => {
-    if (err) return next(err);
+let cachedStats = null;
 
-    const items = JSON.parse(raw);
-    // Intentional heavy CPU calculation
-    const stats = {
-      total: items.length,
-      averagePrice: items.reduce((acc, cur) => acc + cur.price, 0) / items.length
-    };
+/**
+ * Compute stats from items file
+ */
+async function computeStats() {
+  const raw = await fs.readFile(DATA_PATH, 'utf-8');
+  const items = JSON.parse(raw);
 
-    res.json(stats);
-  });
+  const totalItems = items.length;
+  const averagePrice =
+    totalItems === 0
+      ? 0
+      : items.reduce((sum, item) => sum + item.price, 0) / totalItems;
+
+  return {
+    totalItems,
+    averagePrice
+  };
+}
+
+/**
+ * GET /api/stats
+ * Uses cached stats unless file has changed
+ */
+router.get('/', async (req, res, next) => {
+  try {
+    if (!cachedStats) {
+      cachedStats = await computeStats();
+    }
+    res.json(cachedStats);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Invalidate cache when data file changes
+ */
+fsSync.watchFile(DATA_PATH, () => {
+  cachedStats = null;
 });
 
 module.exports = router;

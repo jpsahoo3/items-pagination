@@ -65,6 +65,14 @@ function devServerPlugin() {
                     host: HOST || "0.0.0.0",
                     port: parseInt(PORT || "3000", 10),
                     open: true,
+                    // ADDED THIS PROXY CONFIG FOR BACKEND API CALLS
+                    proxy: {
+                        "/api": {
+                            target: "http://localhost:4001",
+                            changeOrigin: true,
+                            secure: false,
+                        },
+                    },
                     ...(https &&
                         SSL_CRT_FILE &&
                         SSL_KEY_FILE && {
